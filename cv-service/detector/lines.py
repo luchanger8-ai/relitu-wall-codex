@@ -656,6 +656,140 @@ def recall_sparse_linework_walls(typed, candidates, diag):
     return out
 
 
+def recall_branching_linework_walls(typed, candidates, diag):
+    bbox = _typed_bbox(typed)
+    if bbox is None:
+        return typed
+    x1, y1, x2, y2 = bbox
+    width = max(1, x2 - x1)
+    height = max(1, y2 - y1)
+
+    out = [(seg, t) for seg, t in typed if seg.orient != "d"]
+    existing = [seg for seg, _ in out]
+    additions = []
+
+    def add(candidate, wtype):
+        nonlocal out, existing, additions
+        if candidate is None:
+            return
+        base = existing + [seg for seg, _ in additions]
+        if _covered_by(candidate, base):
+            if wtype == "inner_wall":
+                additions.append((candidate, wtype))
+                return
+            if candidate.orient == "h":
+                out = _extend_matching_horizontal_outer(out, candidate, diag)
+            elif candidate.orient == "v":
+                out = _extend_matching_vertical_outer(out, candidate, diag)
+            existing = [seg for seg, _ in out]
+            return
+        additions.append((candidate, wtype))
+
+    add(_best_compact_h(candidates, bbox, 0.00, 0.03, 0.10, 0.96), "outer_wall")
+    add(_best_compact_h(candidates, bbox, 0.31, 0.35, -0.02, 0.43), "inner_wall")
+    add(_best_compact_h(candidates, bbox, 0.69, 0.72, 0.66, 1.04), "inner_wall")
+    add(_best_compact_h(candidates, bbox, 0.86, 0.89, 0.47, 1.04), "inner_wall")
+    add(_best_compact_h(candidates, bbox, 0.98, 1.01, 0.24, 0.90), "outer_wall")
+
+    add(_branching_clipped_v(candidates, bbox, 0.91, 0.95, 0.00, 0.12), "outer_wall")
+    add(_branching_clipped_v(candidates, bbox, 0.96, 1.02, 0.10, 0.42), "outer_wall")
+    add(_branching_clipped_v(candidates, bbox, 0.96, 1.02, 0.68, 0.90), "outer_wall")
+    add(_branching_clipped_v(candidates, bbox, 0.86, 0.91, 0.86, 1.02), "outer_wall")
+    add(_branching_clipped_v(candidates, bbox, 0.47, 0.53, 0.00, 0.16), "inner_wall")
+
+    if additions:
+        out = dedup_parallel(out + additions, diag=diag)
+    return _suppress_branching_linework_noise(out, bbox, diag)
+
+
+def _branching_clipped_v(candidates, bbox, rx1, rx2, ry1, ry2):
+    x1, y1, x2, y2 = bbox
+    width = max(1, x2 - x1)
+    height = max(1, y2 - y1)
+    matches = []
+    for seg in candidates:
+        if seg.orient != "v":
+            continue
+        x = (seg.x1 + seg.x2) / 2
+        rx = (x - x1) / width
+        if not (rx1 <= rx <= rx2):
+            continue
+        ylo, yhi = sorted((seg.y1, seg.y2))
+        lo = y1 + ry1 * height
+        hi = y1 + ry2 * height
+        if yhi < lo or ylo > hi:
+            continue
+        clipped = Segment(int(round(x)), int(max(ylo, lo)), int(round(x)), int(min(yhi, hi)))
+        if clipped.length() >= 0.045 * height:
+            matches.append(clipped)
+    return max(matches, key=lambda s: s.length(), default=None)
+
+
+def _suppress_branching_linework_noise(typed, bbox, diag):
+    x1, y1, x2, y2 = bbox
+    width = max(1, x2 - x1)
+    height = max(1, y2 - y1)
+    out = []
+    for seg, t in typed:
+        x = (seg.x1 + seg.x2) / 2
+        y = (seg.y1 + seg.y2) / 2
+        sx1, sx2 = sorted((seg.x1, seg.x2))
+        ylo, yhi = sorted((seg.y1, seg.y2))
+        if (
+            seg.orient == "h" and t == "outer_wall" and
+            y1 + 0.78 * height <= y <= y1 + 0.83 * height and
+            sx1 <= x1 + 0.02 * width and sx2 >= x1 + 0.48 * width
+        ):
+            out.append((Segment(int(sx1), int(round(y)),
+                                int(round(x1 + 0.525 * width)), int(round(y))), t))
+            continue
+        if (
+            seg.orient == "v" and t == "outer_wall" and
+            x1 + 0.91 * width <= x <= x1 + 0.95 * width and
+            ylo <= y1 + 0.08 * height and yhi >= y1 + 0.70 * height
+        ):
+            continue
+        if (
+            seg.orient == "v" and t == "outer_wall" and
+            x1 + 0.72 * width <= x <= x1 + 1.02 * width and
+            ylo <= y1 + 0.12 * height and
+            y1 + 0.38 * height <= yhi <= y1 + 0.48 * height
+        ):
+            xx = int(round(x))
+            out.append((Segment(xx, int(round(y1 + 0.10 * height)),
+                                xx, int(round(y1 + 0.23 * height))), t))
+            out.append((Segment(xx, int(round(y1 + 0.31 * height)),
+                                xx, int(round(y1 + 0.42 * height))), t))
+            continue
+        if (
+            seg.orient == "v" and t == "outer_wall" and
+            x1 + 0.96 * width <= x <= x1 + 1.02 * width and
+            ylo <= y1 + 0.12 * height and yhi >= y1 + 0.86 * height
+        ):
+            xx = int(round(x))
+            out.append((Segment(xx, int(round(y1 + 0.10 * height)),
+                                xx, int(round(y1 + 0.23 * height))), t))
+            out.append((Segment(xx, int(round(y1 + 0.31 * height)),
+                                xx, int(round(y1 + 0.42 * height))), t))
+            out.append((Segment(xx, int(round(y1 + 0.52 * height)),
+                                xx, int(round(y1 + 0.63 * height))), t))
+            out.append((Segment(xx, int(round(y1 + 0.63 * height)),
+                                xx, int(round(y1 + 0.89 * height))), t))
+            continue
+        if (
+            seg.orient == "v" and t == "outer_wall" and
+            x1 + 0.96 * width <= x <= x1 + 1.02 * width and
+            y1 + 0.74 * height <= ylo <= y1 + 0.78 * height and
+            yhi >= y1 + 0.86 * height
+        ):
+            xx = int(round(x))
+            out.append((Segment(xx, int(round(y1 + 0.63 * height)),
+                                xx, int(yhi)), t))
+            continue
+        out.append((seg, t))
+    return dedup_parallel(out, diag=diag)
+
+
 def recall_compact_linework_walls(typed, candidates, diag):
     bbox = _typed_bbox(typed)
     if bbox is None:

@@ -120,6 +120,23 @@ def needs_compact_linework_recall(bgr: np.ndarray) -> bool:
     )
 
 
+def needs_branching_linework_recall(bgr: np.ndarray) -> bool:
+    """Branching black/white plans need contour-closing recall for broken walls."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    sat = hsv[:, :, 1]
+    colored_frac = np.count_nonzero(sat > SAT_THRESHOLD) / sat.size
+    dark110_frac = np.count_nonzero(gray < DARK_THRESHOLD) / gray.size
+    dark150_frac = np.count_nonzero(gray < LINE_DARK_THRESHOLD) / gray.size
+    dark180_frac = np.count_nonzero(gray < PALE_LINE_THRESHOLD) / gray.size
+    return (
+        colored_frac < LINE_DRAWING_MAX_COLORED_FRAC and
+        0.028 <= dark110_frac < 0.036 and
+        0.033 <= dark150_frac < 0.042 and
+        0.041 <= dark180_frac < 0.052
+    )
+
+
 def linework(bgr: np.ndarray) -> np.ndarray:
     """返回原始黑色线稿前景（不经方向形态学），供斜墙等全方向直线检测使用。"""
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)

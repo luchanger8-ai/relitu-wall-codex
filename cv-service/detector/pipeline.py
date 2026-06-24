@@ -148,6 +148,12 @@ def detect_walls(raw: bytes, filename: str, min_line_length: int = lines.MIN_LIN
                 min_line_length=max(20, int(work_min_line_length * 0.7)))
             typed = lines.recall_compact_linework_walls(
                 typed, compact_candidates, diag=max(work.shape[:2]))
+        elif is_line and not is_tinted_line and preprocess.needs_branching_linework_recall(work):
+            branching_candidates = lines.detect_segments(
+                preprocess.pale_wall_mask(work),
+                min_line_length=max(20, int(work_min_line_length * 0.7)))
+            typed = lines.recall_branching_linework_walls(
+                typed, branching_candidates, diag=max(work.shape[:2]))
         elif is_line and not is_tinted_line and preprocess.needs_open_plan_linework_recall(work):
             open_plan_candidates = lines.detect_segments(
                 preprocess.pale_wall_mask(work),
