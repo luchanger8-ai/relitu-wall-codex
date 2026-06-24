@@ -1,0 +1,30 @@
+# Local agent/workspace metadata
+.agents/
+.codex/
+
+# Python dependencies and caches
+cv-service/.python-deps/
+cv-service/.python-deps-runtime/
+cv-service/vendor/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Java build output
+backend/target/
+
+# Runtime files
+*.log
+*.pid
+backend/spring.*.log
+backend/spring.pid
+
+# Temporary/debug outputs
+cv-service/debug_*
+cv-service/_v*.png
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

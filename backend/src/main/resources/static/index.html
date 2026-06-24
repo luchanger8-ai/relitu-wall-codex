@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑图纸墙体识别</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>建筑图纸墙体识别</h1>
+    <p>上传 2D 建筑图纸（png / jpg / pdf），自动识别墙体并叠加可视化</p>
+</header>
+
+<main>
+    <section class="panel controls">
+        <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.bmp,.pdf,.dwg,.dxf">
+        <label>最小线长
+            <input type="number" id="minLineLength" value="40" min="5" max="300" step="5">
+        </label>
+        <button id="detectBtn">识别墙体</button>
+        <button id="downloadBtn" disabled>下载 JSON</button>
+        <span id="status" class="status"></span>
+    </section>
+
+    <section class="panel legend">
+        <span class="dot outer"></span> 外墙 outer_wall
+        <span class="dot inner"></span> 内墙 inner_wall
+        <span id="summary"></span>
+    </section>
+
+    <section class="stage">
+        <canvas id="canvas"></canvas>
+    </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+server:
+  port: 8888
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 30MB
+
+# Python CV 微服务地址
+cv-service:
+  url: http://127.0.0.1:9999
