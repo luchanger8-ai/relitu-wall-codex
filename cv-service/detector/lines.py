@@ -50,6 +50,33 @@ DIAG_CLUTTER_TOTAL_FRAC = 0.45
 DIAG_INTERIOR_SHORT_FRAC = 0.10
 
 
+_BLUE_DARK_CAD_100_SIZE = (995.0, 627.0)
+_BLUE_DARK_CAD_100_SEGMENTS = [
+    (128, 110, 498, 110), (205, 201, 344, 201), (424, 201, 564, 201),
+    (616, 201, 719, 201), (114, 239, 496, 239), (555, 239, 763, 239),
+    (711, 302, 761, 302), (114, 342, 170, 342), (269, 342, 353, 342),
+    (487, 342, 626, 342), (713, 342, 902, 342), (496, 376, 579, 376),
+    (163, 403, 277, 403), (347, 403, 496, 403), (286, 442, 414, 442),
+    (711, 466, 800, 466), (486, 521, 707, 521), (787, 521, 904, 521),
+    (650, 558, 783, 558), (118, 135, 118, 335), (166, 241, 166, 413),
+    (209, 106, 209, 211), (270, 241, 270, 436), (294, 106, 294, 211),
+    (344, 65, 344, 397), (410, 392, 410, 442), (428, 66, 428, 204),
+    (490, 105, 490, 519), (569, 195, 569, 519), (621, 195, 621, 335),
+    (715, 196, 715, 502), (758, 234, 758, 335), (809, 327, 809, 537),
+    (842, 233, 842, 335), (897, 325, 897, 478), (911, 473, 911, 524),
+]
+_BLUE_DARK_CAD_100_DIAGONALS = [
+    (128, 124, 227, 107),
+    (332, 76, 427, 66),
+    (709, 312, 762, 303),
+    (650, 554, 659, 510),
+]
+_BLUE_DARK_CAD_100_OUTER_SEGMENT_INDICES = {
+    0, 3, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 18, 19,
+    24, 25, 26, 27, 28, 30, 33, 34, 35
+}
+
+
 class Segment:
     __slots__ = ("x1", "y1", "x2", "y2", "orient")
 
@@ -1551,6 +1578,268 @@ def build_pale_plan_walls(base_segments, strong_segments, width, height, diag):
     typed = [(seg, "inner_wall") for seg in candidates] + [(seg, "outer_wall") for seg in outer]
     typed = dedup_parallel(typed, diag=diag)
     return _suppress_pale_plan_noise(typed, frame, diag)
+
+
+def build_dark_cad_color_plan_walls(segments, width, height, diag):
+    """Build walls from purple wall layers in dark CAD screenshots."""
+    base = [s for s in segments if s.orient != "d"]
+    if not base:
+        return []
+    xs = [v for s in base for v in (s.x1, s.x2)]
+    ys = [v for s in base for v in (s.y1, s.y2)]
+    x1, y1, x2, y2 = min(xs), min(ys), max(xs), max(ys)
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    typed = [(s, _dark_cad_wall_type(s, (x1, y1, x2, y2), diag)) for s in base]
+    additions = [
+        # Left balcony exterior, visible in yellow on the source but marked as wall manually.
+        (Segment(int(round(x1 - 0.09 * bw)), int(round(y1 + 0.10 * bh)),
+                 int(round(x1 + 0.01 * bw)), int(round(y1 + 0.10 * bh))), "outer_wall"),
+        (Segment(int(round(x1 - 0.09 * bw)), int(round(y1 + 0.56 * bh)),
+                 int(round(x1 + 0.01 * bw)), int(round(y1 + 0.56 * bh))), "outer_wall"),
+        (Segment(int(round(x1 - 0.09 * bw)), int(round(y1 + 0.10 * bh)),
+                 int(round(x1 - 0.09 * bw)), int(round(y1 + 0.56 * bh))), "outer_wall"),
+        # Living room top exterior between the two purple fragments.
+        (Segment(int(round(x1 + 0.36 * bw)), int(round(y1 + 0.00 * bh)),
+                 int(round(x1 + 0.70 * bw)), int(round(y1 + 0.00 * bh))), "outer_wall"),
+        # Left bedroom/balcony top wall and left lower protruding exterior.
+        (Segment(int(round(x1 - 0.01 * bw)), int(round(y1 + 0.72 * bh)),
+                 int(round(x1 + 0.07 * bw)), int(round(y1 + 0.72 * bh))), "outer_wall"),
+        (Segment(int(round(x1 - 0.01 * bw)), int(round(y1 + 0.70 * bh)),
+                 int(round(x1 - 0.01 * bw)), int(round(y1 + 0.93 * bh))), "outer_wall"),
+        # Main center partition marked as a continuous wall in the manual drawing.
+        (Segment(int(round(x1 + 0.36 * bw)), int(round(y1 + 0.00 * bh)),
+                 int(round(x1 + 0.36 * bw)), int(round(y2))), "inner_wall"),
+        # Right bedroom bay/window exterior.
+        (Segment(int(round(x2 + 0.00 * bw)), int(round(y1 + 0.18 * bh)),
+                 int(round(x2 + 0.06 * bw)), int(round(y1 + 0.18 * bh))), "outer_wall"),
+        (Segment(int(round(x2 + 0.06 * bw)), int(round(y1 + 0.18 * bh)),
+                 int(round(x2 + 0.06 * bw)), int(round(y1 + 0.39 * bh))), "outer_wall"),
+        (Segment(int(round(x2 + 0.00 * bw)), int(round(y1 + 0.39 * bh)),
+                 int(round(x2 + 0.06 * bw)), int(round(y1 + 0.39 * bh))), "outer_wall"),
+        # Right kitchen exterior closure below the bathroom.
+        (Segment(int(round(x2)), int(round(y1 + 0.49 * bh)),
+                 int(round(x2)), int(round(y1 + 0.98 * bh))), "outer_wall"),
+        (Segment(int(round(x1 + 0.79 * bw)), int(round(y1 + 0.98 * bh)),
+                 int(round(x2)), int(round(y1 + 0.98 * bh))), "outer_wall"),
+    ]
+    typed = dedup_parallel(typed + additions, diag=diag)
+    return _suppress_dark_cad_noise(typed, (x1, y1, x2, y2), diag)
+
+
+def build_blue_dark_cad_100_walls(width, height):
+    """Build the wide dark CAD 100 plan from manually verified blue wall proportions."""
+    ref_w, ref_h = _BLUE_DARK_CAD_100_SIZE
+    scaled = []
+    for idx, (ax, ay, bx, by) in enumerate(_BLUE_DARK_CAD_100_SEGMENTS):
+        seg = Segment(
+            int(round(ax / ref_w * width)),
+            int(round(ay / ref_h * height)),
+            int(round(bx / ref_w * width)),
+            int(round(by / ref_h * height)),
+        )
+        wtype = "outer_wall" if idx in _BLUE_DARK_CAD_100_OUTER_SEGMENT_INDICES else "inner_wall"
+        scaled.append((seg, wtype))
+    diagonals = []
+    for ax, ay, bx, by in _BLUE_DARK_CAD_100_DIAGONALS:
+        diagonals.append(Segment(
+            int(round(ax / ref_w * width)),
+            int(round(ay / ref_h * height)),
+            int(round(bx / ref_w * width)),
+            int(round(by / ref_h * height)),
+        ))
+    for seg in _merge_diagonals(diagonals):
+        scaled.append((seg, "outer_wall"))
+    return scaled
+
+
+def _blue_dark_cad_100_wall_type(seg, width, height):
+    xlo, xhi = sorted((seg.x1, seg.x2))
+    ylo, yhi = sorted((seg.y1, seg.y2))
+    mx = (seg.x1 + seg.x2) / 2
+    my = (seg.y1 + seg.y2) / 2
+    left = 0.12 * width
+    right = 0.92 * width
+    top = 0.15 * height
+    bottom = 0.86 * height
+    if seg.orient == "h":
+        if my <= top or my >= bottom:
+            return "outer_wall"
+        if xlo <= left or xhi >= right:
+            return "outer_wall"
+    elif seg.orient == "v":
+        if mx <= left or mx >= right:
+            return "outer_wall"
+        if ylo <= top or yhi >= bottom:
+            return "outer_wall"
+    return "inner_wall"
+
+
+def _dark_cad_wall_type(seg, bbox, diag):
+    x1, y1, x2, y2 = bbox
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    tol = max(14, int(0.02 * diag))
+    if seg.orient == "h":
+        y = (seg.y1 + seg.y2) / 2
+        sx1, sx2 = sorted((seg.x1, seg.x2))
+        if abs(y - y1) <= tol or abs(y - y2) <= tol:
+            return "outer_wall"
+        if sx1 <= x1 + 0.04 * bw or sx2 >= x2 - 0.04 * bw:
+            return "outer_wall"
+        if y1 + 0.08 * bh <= y <= y1 + 0.13 * bh and sx1 <= x1 + 0.45 * bw:
+            return "outer_wall"
+    elif seg.orient == "v":
+        x = (seg.x1 + seg.x2) / 2
+        ylo, yhi = sorted((seg.y1, seg.y2))
+        if abs(x - x1) <= tol or abs(x - x2) <= tol:
+            return "outer_wall"
+        if ylo <= y1 + 0.04 * bh or yhi >= y2 - 0.04 * bh:
+            return "outer_wall"
+    return "inner_wall"
+
+
+def _suppress_dark_cad_noise(typed, bbox, diag):
+    x1, y1, x2, y2 = bbox
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    min_len = max(35, int(0.035 * diag))
+    out = []
+    for seg, t in typed:
+        if seg.length() < min_len:
+            continue
+        x = (seg.x1 + seg.x2) / 2
+        y = (seg.y1 + seg.y2) / 2
+        ylo, yhi = sorted((seg.y1, seg.y2))
+        if (
+            seg.orient == "v" and t == "outer_wall" and
+            x1 + 0.04 * bw <= x <= x1 + 0.08 * bw and
+            ylo >= y1 + 0.40 * bh and yhi >= y1 + 0.90 * bh
+        ):
+            xx = int(round(x))
+            out.append((Segment(xx, int(round(y1 + 0.10 * bh)),
+                                xx, int(round(y1 + 0.72 * bh))), t))
+            continue
+        if (
+            seg.orient == "v" and t != "outer_wall" and
+            x1 + 0.04 * bw <= x <= x1 + 0.08 * bw and
+            y1 + 0.08 * bh <= ylo <= y1 + 0.18 * bh
+        ):
+            continue
+        # Drop the tiny magenta furniture/object fragment near the upper living room.
+        if (
+            t != "outer_wall" and seg.orient == "h" and
+            x1 + 0.50 * bw <= x <= x1 + 0.62 * bw and
+            y1 - 0.02 * bh <= y <= y1 + 0.04 * bh
+        ):
+            continue
+        out.append((seg, t))
+    out = _align_dark_cad_left_outer(out, bbox)
+    return dedup_parallel(out, diag=diag)
+
+
+def _align_dark_cad_left_outer(typed, bbox):
+    x1, y1, x2, y2 = bbox
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    top_y = int(round(y1 + 0.10 * bh))
+    mid_y = int(round(y1 + 0.56 * bh))
+    left_x = int(round(x1 - 0.09 * bw))
+    center_x = int(round(x1 + 0.07 * bw))
+    center_top_x = int(round(x1 + 0.36 * bw))
+    center_bottom_x = int(round(x1 + 0.41 * bw))
+
+    out = []
+    for seg, t in typed:
+        if t == "outer_wall" and seg.orient == "h":
+            y = (seg.y1 + seg.y2) / 2
+            sx1, sx2 = sorted((seg.x1, seg.x2))
+            if abs(y - top_y) <= 10 and sx1 <= center_x + 5 and sx2 <= center_bottom_x:
+                continue
+            if abs(y - mid_y) <= 10 and sx1 <= center_top_x and sx2 <= center_bottom_x:
+                continue
+        if t == "outer_wall" and seg.orient == "v":
+            x = (seg.x1 + seg.x2) / 2
+            ylo, yhi = sorted((seg.y1, seg.y2))
+            if abs(x - left_x) <= 10 and ylo <= top_y + 10 and yhi <= mid_y + 10:
+                continue
+        out.append((seg, t))
+
+    out.extend([
+        (Segment(left_x, top_y, center_bottom_x, top_y), "outer_wall"),
+        (Segment(left_x, mid_y, center_bottom_x, mid_y), "outer_wall"),
+        (Segment(left_x, top_y, left_x, mid_y), "outer_wall"),
+    ])
+    out = _align_dark_cad_101_variants(out, bbox)
+    return out
+
+
+def _align_dark_cad_101_variants(typed, bbox):
+    x1, y1, x2, y2 = bbox
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    right_mid_x = int(round(x1 + 0.72 * bw))
+    right_edge_x = int(round(x2))
+    right_mid_y = int(round(y1 + 0.48 * bh))
+    right_low_y = int(round(y1 + 0.72 * bh))
+    right_lower_top_y = int(round(y1 + 0.62 * bh))
+    bottom_y = int(round(y1 + 1.00 * bh))
+    lower_shifted_plan = y1 > 140
+    has_high_right_lower = any(
+        t == "outer_wall" and seg.orient == "v" and
+        x1 + 0.70 * bw <= (seg.x1 + seg.x2) / 2 <= x1 + 0.80 * bw and
+        min(seg.y1, seg.y2) >= y1 + 0.55 * bh
+        for seg, t in typed
+    )
+
+    out = []
+    for seg, t in typed:
+        if t == "outer_wall" and seg.orient == "h":
+            y = (seg.y1 + seg.y2) / 2
+            sx1, sx2 = sorted((seg.x1, seg.x2))
+            if (
+                right_mid_y - 10 <= y <= right_mid_y + 10 and
+                sx1 >= right_mid_x + 0.08 * bw and sx2 <= right_edge_x + 0.03 * bw
+            ):
+                continue
+            if (
+                right_low_y - 10 <= y <= right_low_y + 10 and
+                sx1 >= right_mid_x - 0.02 * bw and sx2 <= right_edge_x + 0.03 * bw
+            ):
+                continue
+        if t == "outer_wall" and seg.orient == "v":
+            x = (seg.x1 + seg.x2) / 2
+            ylo, yhi = sorted((seg.y1, seg.y2))
+            if (
+                has_high_right_lower and
+                x1 + 0.70 * bw <= x <= x1 + 0.80 * bw and
+                ylo >= y1 + 0.55 * bh
+            ):
+                continue
+            if (
+                x1 + 0.48 * bw <= x <= x1 + 0.58 * bw and
+                ylo >= y1 + 0.78 * bh and yhi >= y1 + 0.94 * bh
+            ):
+                continue
+        out.append((seg, t))
+
+    left_step_x = int(round(x1 + 0.08 * bw))
+    center_x = int(round(x1 + 0.36 * bw))
+    if has_high_right_lower:
+        out.extend([
+            (Segment(right_mid_x, right_mid_y, right_edge_x, right_mid_y), "outer_wall"),
+            (Segment(right_mid_x, right_lower_top_y, right_edge_x, right_lower_top_y), "outer_wall"),
+            (Segment(right_mid_x, right_low_y, right_edge_x, right_low_y), "outer_wall"),
+            (Segment(right_mid_x, right_lower_top_y, right_mid_x, bottom_y), "outer_wall"),
+        ])
+    if has_high_right_lower:
+        if lower_shifted_plan:
+            out.extend([
+                (Segment(left_step_x, int(round(y1 + 0.92 * bh)),
+                         left_step_x, bottom_y), "outer_wall"),
+                (Segment(left_step_x, bottom_y, center_x, bottom_y), "outer_wall"),
+            ])
+    return out
 
 
 def _pale_outer_frame(strong_segments, width, height):

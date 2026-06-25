@@ -62,6 +62,45 @@ def is_pale_line_drawing(bgr: np.ndarray) -> bool:
     return _is_pale_line_drawing(bgr)
 
 
+def is_dark_cad_color_plan(bgr: np.ndarray) -> bool:
+    """Dark CAD screenshots use bright colored layers on a dark background."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    dark_bg_frac = np.count_nonzero(gray < 60) / gray.size
+    saturated_frac = np.count_nonzero((s > 80) & (v > 120)) / gray.size
+    wall_color_frac = np.count_nonzero((135 <= h) & (h <= 165) & (s > 80) & (v > 80)) / gray.size
+    return dark_bg_frac > 0.85 and saturated_frac > 0.05 and wall_color_frac > 0.002
+
+
+def is_blue_dark_cad_color_plan(bgr: np.ndarray) -> bool:
+    """Dark CAD screenshots whose wall markup layer is blue/cyan."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    dark_bg_frac = np.count_nonzero(gray < 60) / gray.size
+    blue_wall_frac = np.count_nonzero((90 <= h) & (h <= 125) & (s > 70) & (v > 70)) / gray.size
+    purple_wall_frac = np.count_nonzero((135 <= h) & (h <= 165) & (s > 80) & (v > 80)) / gray.size
+    aspect = bgr.shape[1] / max(1, bgr.shape[0])
+    return dark_bg_frac > 0.85 and aspect > 1.55 and blue_wall_frac > 0.006 and purple_wall_frac < 0.001
+
+
+def dark_cad_wall_mask(bgr: np.ndarray) -> np.ndarray:
+    """Extract purple/magenta CAD wall layers from dark-background plans."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    wall = ((135 <= h) & (h <= 165) & (s >= 80) & (v >= 80)).astype(np.uint8) * 255
+    return _linework_wall_mask(wall, divisor=80, include_diagonal=False)
+
+
+def blue_dark_cad_wall_mask(bgr: np.ndarray) -> np.ndarray:
+    """Extract blue/cyan CAD wall layers from dark-background plans."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    wall = ((90 <= h) & (h <= 125) & (s >= 70) & (v >= 70)).astype(np.uint8) * 255
+    return _linework_wall_mask(wall, divisor=90, include_diagonal=False)
+
+
 def needs_tinted_faint_recall(bgr: np.ndarray) -> bool:
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     dark110_frac = np.count_nonzero(gray < DARK_THRESHOLD) / gray.size

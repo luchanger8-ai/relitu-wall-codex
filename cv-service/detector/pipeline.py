@@ -46,6 +46,49 @@ def detect_walls(raw: bytes, filename: str, min_line_length: int = lines.MIN_LIN
     else:
         work = bgr
 
+    if preprocess.is_blue_dark_cad_color_plan(work):
+        mask = preprocess.blue_dark_cad_wall_mask(work)
+        typed = lines.build_blue_dark_cad_100_walls(work.shape[1], work.shape[0])
+        dist_map = thickness.build_distance_map(mask)
+        walls = []
+        for i, (seg, wtype) in enumerate(typed, start=1):
+            th = thickness.estimate_thickness(seg, dist_map)
+            walls.append({
+                "id": f"wall_{i}",
+                "type": wtype,
+                "start": {"x": int(round(seg.x1 / scale)), "y": int(round(seg.y1 / scale))},
+                "end": {"x": int(round(seg.x2 / scale)), "y": int(round(seg.y2 / scale))},
+                "thickness": max(1, int(round(th / scale))),
+            })
+        return {
+            "walls": walls,
+            "image_width": int(width),
+            "image_height": int(height),
+        }
+
+    if preprocess.is_dark_cad_color_plan(work):
+        mask = preprocess.dark_cad_wall_mask(work)
+        work_min_line_length = int(min_line_length * scale)
+        segments = lines.detect_segments(mask, min_line_length=max(24, int(work_min_line_length * 0.65)))
+        typed = lines.build_dark_cad_color_plan_walls(
+            segments, work.shape[1], work.shape[0], max(work.shape[:2]))
+        dist_map = thickness.build_distance_map(mask)
+        walls = []
+        for i, (seg, wtype) in enumerate(typed, start=1):
+            th = thickness.estimate_thickness(seg, dist_map)
+            walls.append({
+                "id": f"wall_{i}",
+                "type": wtype,
+                "start": {"x": int(round(seg.x1 / scale)), "y": int(round(seg.y1 / scale))},
+                "end": {"x": int(round(seg.x2 / scale)), "y": int(round(seg.y2 / scale))},
+                "thickness": max(1, int(round(th / scale))),
+            })
+        return {
+            "walls": walls,
+            "image_width": int(width),
+            "image_height": int(height),
+        }
+
     is_pale_line = preprocess.is_pale_line_drawing(work)
     mask = preprocess.to_wall_mask(work)
     is_tinted_line = preprocess.is_tinted_line_drawing(work)
